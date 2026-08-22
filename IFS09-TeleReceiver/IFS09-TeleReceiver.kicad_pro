@@ -276,13 +276,14 @@
         "priority": 2147483647,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.2,
+        "tuning_profile": "",
         "via_diameter": 0.6,
         "via_drill": 0.3,
         "wire_width": 6
       }
     ],
     "meta": {
-      "version": 4
+      "version": 5
     },
     "net_colors": null,
     "netclass_assignments": null,
@@ -428,7 +429,7 @@
         "uuid": "ffc8ccd2-5dac-4420-b821-9f348034b8bd"
       }
     ],
-    "used_designators": "A1,U1,D1-3",
+    "used_designators": "A1,U1-2,#PWR1-10,D1-3,C1-5,TP1,R1-4",
     "variants": []
   },
   "sheets": [
