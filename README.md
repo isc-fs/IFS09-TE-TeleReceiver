@@ -17,42 +17,64 @@ The **IFS09 Telemetry Receiver** functions as the primary ground station receivi
 ### Key Highlights
 * **Processing & USB Interface:** Arduino Nano 3.0 with native **USB-C** connector powered by the ATmega328P (16 MHz, 5V logic).
 * **RF Front-End:** 2.4 GHz **nRF24L01+ PA+LNA** transceiver module with integrated Power Amplifier and Low-Noise Amplifier for long-range sensitivity (up to $-95\text{ dBm}$ @ $250\text{ kbps}$).
-* **Antenna Interface:** Edge/chassis-mountable **SMA Female (Jack)** connector ($50\,\Omega$) matched for external 2.4 GHz high-gain omnidirectional whip antennas.
+* **Antenna Interface:** Edge/chassis-mountable **SMA Female (Jack)** connector ($50\,\Omega$) matched for external 2.4 GHz high-gain omnidirectional whip antennas (or IPEX interface).
 * **Power & Signal Integrity:** Decoupled 3.3V regulation, low-ESR capacitors for RF burst current smoothing, and dedicated power/status LED indicators.
 * **Testability:** Dedicated surface-mount testpoints on power rails and SPI/UART signal lines.
 * **Mechanical Integration:** Four symmetric **M3 mounting holes** (3.2 mm drill diameter) for securing within a custom 3D-printed enclosure using M3 heat-set threaded inserts.
 
 ---
 
-## 2. System Architecture & Pin Mapping
+## 2. Pinout & Hardware Interfacing
 
-```
-+-------------------+             SPI Bus             +----------------------+
-|                   |  SCK (D13), MOSI (D11), MISO (D12)|                      |
-|   Arduino Nano    |-------------------------------->|   nRF24L01+ PA+LNA   |===( SMA / 2.4GHz Antenna )
-|    (ATmega328P)   |<--------------------------------|     Transceiver      |
-|                   |        CE (D9), CSN (D10)       |                      |
-+---------+---------+                                 +----------+-----------+
-          |                                                      |
-    USB-C | 5V Power & Serial (115200 Baud)                3.3V  | Regulated Power
-          v                                                      v
-  Ground Station PC                                       Clean Power Rail
- (PuTTY / Telemetry UI)                                 (Decoupled Capacitors)
-```
+> [!IMPORTANT]
+> **Authoritative Pinout Notice:**  
+> The pinout illustrated below is the **definitive, verified hardware pinout** for the receiver module and firmware integration. It supersedes the preliminary draft pinout listed in the initial Work Order document (`WO_TE-IFS09-TeleReceiver.pdf`).
+> 
+> * **`CE` (Chip Enable)** is mapped to **`D7`** (ATmega328P `PD7` / Pin 11).
+> * **`CSN` (Chip Select Not)** is mapped to **`D8`** (ATmega328P `PB0` / Pin 12).
+> * Hardware SPI lines: `MOSI` $\rightarrow$ **`D11`**, `MISO` $\rightarrow$ **`D12`**, `SCK` $\rightarrow$ **`D13`**.
 
-### Pinout & Interface Specification
+<p align="center">
+  <img src="docs/images/rf_nano_pinout.png" alt="RF-NANO Pinout Diagram" width="850"/>
+</p>
 
-| Signal Name | Arduino Nano Pin | nRF24L01+ Pin | Function / Description |
+### 2.1 Pinout & Interface Specification Table
+
+| Signal Name | Arduino / ATmega328P Pin | nRF24L01+ Pin | Functional Description |
 | :--- | :--- | :--- | :--- |
-| **VCC_5V** | `5V` / `VIN` | — | 5.0 V Main Power Bus derived from USB-C |
-| **VCC_3V3** | `3V3` / `Reg OUT` | `VCC` (Pin 2) | Regulated & Decoupled 3.3 V Power Supply |
-| **GND** | `GND` | `GND` (Pin 1) | Common System Ground Reference |
-| **CE** | `D9` (or `D8`) | `CE` (Pin 3) | Transceiver Chip Enable (RX/TX mode control) |
-| **CSN** | `D10` (SS) | `CSN` (Pin 4) | SPI Chip Select Not (Active Low) |
-| **SCK** | `D13` | `SCK` (Pin 5) | SPI Serial Clock (Clock Output) |
-| **MOSI** | `D11` | `MOSI` (Pin 6) | SPI Master Out Slave In |
-| **MISO** | `D12` | `MISO` (Pin 7) | SPI Master In Slave Out |
-| **IRQ** | `D2` (`INT0`) | `IRQ` (Pin 8) | Optional External Interrupt / Data Ready Line |
+| **VCC_5V** | `5V` / `VIN` | — | 5.0 V Main Power Bus derived from USB-C (or External VIN) |
+| **VCC_3V3** | `3V3` | `VCC` | Regulated & Decoupled 3.3 V Power Supply |
+| **GND** | `GND` | `GND` | Common System Ground Reference |
+| **CE** | **`D7`** (`PD7` / Pin 11) | `CE` | Transceiver Chip Enable (RX/TX mode control) |
+| **CSN** | **`D8`** (`PB0` / Pin 12) | `CSN` | SPI Chip Select Not (Active Low) |
+| **MOSI** | **`D11`** (`PB3` / Pin 15) | `MOSI` | SPI Master Out Slave In |
+| **MISO** | **`D12`** (`PB4` / Pin 16) | `MISO` | SPI Master In Slave Out |
+| **SCK** | **`D13`** (`PB5` / Pin 17) | `SCK` | SPI Serial Clock |
+| **TX / RX** | `TX0` (`PD1`) / `RX0` (`PD0`)| — | USB-UART Serial Communication to PC (115200 Baud) |
+
+### 2.2 Firmware Initialization Example
+
+When initializing the radio using the `RF24` library in firmware (`SW/`), use pins `7` and `8`:
+
+```cpp
+#include <SPI.h>
+#include <RF24.h>
+
+// Definitive Pinout: CE = D7, CSN = D8
+#define CE_PIN  7
+#define CSN_PIN 8
+
+RF24 radio(CE_PIN, CSN_PIN);
+
+void setup() {
+    Serial.begin(115200);
+    if (!radio.begin()) {
+        Serial.println(F("Error: nRF24L01+ hardware not responding!"));
+        while (1);
+    }
+    // Radio configuration...
+}
+```
 
 ---
 
@@ -71,7 +93,7 @@ The **IFS09 Telemetry Receiver** functions as the primary ground station receivi
 * **Mounting:** 4x M3 mounting holes placed symmetrically for M3 screws / brass heat-set inserts.
 * **Enclosure Clearance:** Designed for a 3D-printed enclosure (PLA/PETG) with direct access cutouts for:
   1. USB-C cable mating.
-  2. SMA antenna connector pass-through.
+  2. SMA / IPEX antenna connector pass-through.
   3. LED light pipes / visual indicators.
 
 ---
@@ -80,6 +102,9 @@ The **IFS09 Telemetry Receiver** functions as the primary ground station receivi
 
 ```
 IFS09-TE-TeleReceiver/
+├── docs/                              # Documentation Assets
+│   └── images/
+│       └── rf_nano_pinout.png         # Definitive RF-NANO Pinout Diagram
 ├── IFS09-TeleReceiver/                # Hardware Design Files (KiCad)
 │   ├── IFS09-TeleReceiver.kicad_pro   # KiCad Project File
 │   ├── IFS09-TeleReceiver.kicad_sch   # Schematic Sheet
@@ -88,6 +113,7 @@ IFS09-TE-TeleReceiver/
 ├── SW/                                # Firmware & Test Sketches
 │   └── (Arduino / PlatformIO receiver firmware sketches)
 ├── WO_TE-IFS09-TeleReceiver.pdf       # Official Work Order Document (Rev 1)
+├── .gitignore                         # Git ignore file
 └── README.md                          # Project Documentation
 ```
 
@@ -109,7 +135,7 @@ flowchart LR
    * Connect USB-C power: Verify $5.00\,\text{V} \pm 0.25\,\text{V}$ and $3.30\,\text{V} \pm 0.10\,\text{V}$.
    * Verify power LED illumination.
 2. **Microcontroller to Transceiver Interface Test:**
-   * Flash test firmware with the `RF24` library.
+   * Flash test firmware with the `RF24` library (`RF24 radio(7, 8);`).
    * Verify `radio.begin() == true` and `radio.isChipConnected() == true`.
    * Check SPI clock waveforms on `TP_SCK` via oscilloscope/logic analyzer.
 3. **USB-Serial Communication Test (PuTTY):**
