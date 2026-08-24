@@ -116,21 +116,23 @@ The official schematic sheet (v2.0) is embedded below. Click on the image to ope
   <img src="docs/images/rf_nano_pinout.png" alt="RF-NANO Pinout Reference" width="800"/>
 </p>
 
-### 4.1 Pinout & Interface Specification Table
+### 4.1 Pinout & Complete Circuit Interconnection Table
 
-| Signal Name | Arduino / ATmega328P Pin | nRF24L01+ Pin | Function / Description |
-| :--- | :--- | :--- | :--- |
-| **VCC_5V** | `5V` / `VIN` | — | 5.0 V Main Power Bus from USB-C |
-| **VCC_3V3** | `3V3` (LM1117 Out) | `VCC` (Pin 2) | Regulated & Decoupled 3.3 V Power Supply |
-| **GND** | `GND` | `GND` (Pin 1) | Common System Ground Reference |
-| **Comm_status_indicator** | **`D2`** (`PD2`) | — | Radio Communication Status LED (`D1` with $2\,\text{k}\Omega$) |
-| **nRF24_detected** | **`D3`** (`PD3`) | — | Transceiver Detection Status LED (`D2` with $2\,\text{k}\Omega$) |
-| **CE** | **`D7`** (`PD7`) | `CE` (Pin 3) | Transceiver Chip Enable (RX/TX mode control) |
-| **CSN** | **`D8`** (`PB0`) | `CSN` (Pin 4) | SPI Chip Select Not (Active Low) |
-| **MOSI** | **`D11`** (`PB3`) | `MOSI` (Pin 6) | SPI Master Out Slave In |
-| **MISO** | **`D12`** (`PB4`) | `MISO` (Pin 7) | SPI Master In Slave Out |
-| **SCK** | **`D13`** (`PB5`) | `SCK` (Pin 5) | SPI Serial Clock |
-| **TX0 / RX0** | `D1` / `D0` | — | USB-UART Serial Telemetry Bridge (115200 Baud) |
+| Subsystem / Function | Signal Name | Arduino Nano Physical Pin | Connected Component & Pin | Functional Description & Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Power Input (5V Bus)** | `+5V` | **Pin 27** (`+5V`) | **LM1117MP-3.3 (Pin 3 `VI`)** | 5V rail from USB-C powers the external LDO regulator (filtered by `C5` $10\,\mu\text{F}$) |
+| **Power Output (3.3V Rail)**| `3V3` | *NC on Arduino (Pin 17)* | **LM1117 (Pin 2 `VO`) $\rightarrow$ nRF24 (Pin 2 `VCC`)** | Regulated 3.3V rail from LM1117 powers nRF24L01+ (filtered by `C4` $10\,\mu\text{F}$, `C1` $1\,\mu\text{F}$, `C2` $10\,\text{nF}$, with `TP1`) |
+| **Ground Reference** | `GND` | **Pins 4 & 29** (`GND`) | **LM1117 (Pin 1), nRF24 (Pin 1), LEDs** | Common ground plane for power and high-speed RF return paths |
+| **Radio Link Status LED** | `Comm_status_indicator` | **Pin 5** (`D2` / `PD2`) | **LED D1 (Anode) + $2\,\text{k}\Omega$ R1** | Software-driven: Blinks on active reception; steady when RF link is established |
+| **Transceiver Detected LED**| `nRF24_detected` | **Pin 6** (`D3` / `PD3`) | **LED D2 (Anode) + $2\,\text{k}\Omega$ R2** | Hardware validation: ON when `radio.isChipConnected() == true` on boot |
+| **Transceiver Chip Enable** | `CE` | **Pin 10** (`D7` / `PD7`) | **nRF24L01+ (Pin 3 `CE`)** | RX/TX state enable (RF-NANO standard mapping) |
+| **SPI Chip Select Not** | `CSN` | **Pin 11** (`D8` / `PB0`) | **nRF24L01+ (Pin 4 `CSN`)** | Active-low SPI select (RF-NANO standard mapping) |
+| **SPI Master Out Slave In** | `MOSI` | **Pin 14** (`D11` / `PB3`) | **nRF24L01+ (Pin 6 `MOSI`)** | Hardware SPI Data Line (Arduino $\rightarrow$ nRF24) |
+| **SPI Master In Slave Out** | `MISO` | **Pin 15** (`D12` / `PB4`) | **nRF24L01+ (Pin 7 `MISO`)** | Hardware SPI Data Line (nRF24 $\rightarrow$ Arduino) |
+| **SPI Serial Clock** | `SCK` | **Pin 16** (`D13` / `PB5`) | **nRF24L01+ (Pin 5 `SCK`)** | Hardware SPI Clock Line |
+| **Analog Reference Filter** | `AREF` | **Pin 18** (`AREF`) | **Capacitor `C3` ($100\,\text{nF}$) to GND** | High-frequency noise suppression for ADC/MCU core |
+| **Transceiver Interrupt** | `IRQ` | *NC on Arduino* | **nRF24L01+ (Pin 8 `IRQ` - NC)** | Not connected (Polled RX operation used in firmware) |
+| **USB-Serial Telemetry** | `TXD` / `RXD` | **Pins 1 & 2** (`D1`/`D0`) | **Integrated USB-C Bridge** | High-speed telemetry streaming to PC @ 115200 Baud |
 
 ### 4.2 Firmware Setup Example (`SW/`)
 
