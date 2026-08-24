@@ -134,51 +134,55 @@ The official schematic sheet (v2.0) is embedded below. Click on the image to ope
 | **Transceiver Interrupt** | `IRQ` | *NC on Arduino* | **nRF24L01+ (Pin 8 `IRQ` - NC)** | Not connected (Polled RX operation used in firmware) |
 | **USB-Serial Telemetry** | `TXD` / `RXD` | **Pins 1 & 2** (`D1`/`D0`) | **Integrated USB-C Bridge** | High-speed telemetry streaming to PC @ 115200 Baud |
 
-### 4.2 Firmware Setup Example (`SW/`)
+### 4.2 Production Receiver Firmware (`SW/RTT_nano_26/`)
+
+The official receiver firmware sketch is located in [`SW/RTT_nano_26/RTT_nano_26.ino`](SW/RTT_nano_26/RTT_nano_26.ino).
+
+#### Pinout Migration from Legacy Prototypes:
+| Signal / Function | Legacy Prototype (`RTT_nano.ino`) | New Board (`RTT_nano_26.ino`) | Notes |
+| :--- | :---: | :---: | :--- |
+| **`CE` (Chip Enable)** | `D10` | **`D7`** | Moved to D7 (ATmega328P `PD7`) |
+| **`CSN` (Chip Select Not)** | `D9` | **`D8`** | Moved to D8 (ATmega328P `PB0`) |
+| **`Comm Status LED` (D1)** | *None* | **`D2`** | Pulses 40ms on packet reception |
+| **`nRF24 Detected LED` (D2)**| *None* | **`D3`** | ON when `radio.isChipConnected() == true` |
+| **`PA & LNA Gain`** | `RF24_PA_LOW` | **`RF24_PA_MAX, true`** | LNA high gain enabled for max sensitivity ($-95\,\text{dBm}$) |
 
 ```cpp
 #include <SPI.h>
 #include <RF24.h>
+#include "printf.h"
 
-// Definitive Pinout (Schematics-2.0)
-#define LED_COMM_STATUS  2
-#define LED_NRF_DETECTED 3
-#define CE_PIN           7
-#define CSN_PIN          8
+// Hardware Pin Configuration (IFS09-TeleReceiver)
+static const uint8_t PIN_CE           = 7;  // D7 -> nRF24 CE
+static const uint8_t PIN_CSN          = 8;  // D8 -> nRF24 CSN
+static const uint8_t PIN_LED_COMM     = 2;  // D2 -> Comm Status LED
+static const uint8_t PIN_LED_DETECTED = 3;  // D3 -> nRF24 Detected LED
 
-RF24 radio(CE_PIN, CSN_PIN);
-
-const byte telemetryAddress[6] = "IFS09";
+RF24 radio(PIN_CE, PIN_CSN);
 
 void setup() {
+    pinMode(PIN_LED_COMM, OUTPUT);
+    pinMode(PIN_LED_DETECTED, OUTPUT);
     Serial.begin(115200);
-    pinMode(LED_COMM_STATUS, OUTPUT);
-    pinMode(LED_NRF_DETECTED, OUTPUT);
-    digitalWrite(LED_COMM_STATUS, LOW);
-    digitalWrite(LED_NRF_DETECTED, LOW);
 
     if (radio.begin() && radio.isChipConnected()) {
-        digitalWrite(LED_NRF_DETECTED, HIGH); // Visual confirmation of transceiver detection
-        Serial.println(F("[TEL-RX] nRF24L01+ PA+LNA detected successfully."));
+        digitalWrite(PIN_LED_DETECTED, HIGH); // Visual confirmation of SPI detection
         
-        radio.openReadingPipe(1, telemetryAddress);
-        radio.setPALevel(RF24_PA_MAX);
-        radio.setDataRate(RF24_250KBPS); // Max sensitivity (-95dBm)
+        radio.setAddressWidth(5);
+        radio.setChannel(76);
+        radio.setAutoAck(false);
+        radio.setDataRate(RF24_1MBPS);
+        radio.setCRCLength(RF24_CRC_8);
+        
+        // Maximize Power Amplifier and explicitly enable LNA High Gain
+        radio.setPALevel(RF24_PA_MAX, true);
+        
+        radio.disableDynamicPayloads();
+        radio.setPayloadSize(32);
+        radio.openReadingPipe(1, 0x3130554345ULL); // ECU01
         radio.startListening();
     } else {
-        digitalWrite(LED_NRF_DETECTED, LOW);
-        Serial.println(F("[TEL-RX] Error: nRF24L01+ hardware not responding!"));
-        while (1);
-    }
-}
-
-void loop() {
-    if (radio.available()) {
-        digitalWrite(LED_COMM_STATUS, HIGH);
-        char payload[32] = {0};
-        radio.read(&payload, sizeof(payload));
-        Serial.println(payload); // Forward frame to PC
-        digitalWrite(LED_COMM_STATUS, LOW);
+        digitalWrite(PIN_LED_DETECTED, LOW);
     }
 }
 ```
@@ -211,7 +215,10 @@ IFS09-TE-TeleReceiver/
 │   ├── IFS09-TeleReceiver.kicad_pro   # Project Configuration
 │   ├── IFS09-TeleReceiver.kicad_sch   # Schematic Sheet
 │   └── IFS09-TeleReceiver.kicad_pcb   # PCB Layout & Netlist
-├── SW/                                # Firmware Sketches & Test Scripts
+├── SW/                                # Firmware Sketches & Libraries
+│   └── RTT_nano_26/                   # Production Telemetry Receiver Firmware
+│       ├── RTT_nano_26.ino            # Main Arduino Receiver Sketch
+│       └── printf.h                   # Serial Printf Header
 ├── DR_TE-IFS09-TeleReceiver.pdf       # Official Design Report (Rev 1)
 ├── WO_TE-IFS09-TeleReceiver.pdf       # Work Order Specification (Rev 1)
 ├── Schematics-2.0.pdf                 # Latest Exported Schematic Sheet (v2.0)
@@ -248,7 +255,59 @@ flowchart LR
 
 ---
 
-## 8. Author & Team Credits
+## 8. How to Contribute
+
+We follow standard **ISC Formula Student** Git and hardware engineering contribution workflows. Both hardware designs and firmware undergo peer review before merging into `main`.
+
+### 8.1 Branching Strategy & Git Workflow
+Direct commits to `main` are restricted. All development happens on descriptive feature branches and merges via Pull Requests:
+
+```bash
+# 1. Ensure you have the latest main
+git checkout main
+git pull origin main
+
+# 2. Create a feature or fix branch with a descriptive slug
+git checkout -b feat/your-feature-name      # For new features / hardware additions
+# or: git checkout -b fix/bug-description  # For bug fixes / layout corrections
+# or: git checkout -b hw/layout-rev2       # For PCB / schematic revisions
+# or: git checkout -b docs/update-report   # For documentation & report updates
+```
+
+### 8.2 Hardware Contribution Guidelines (KiCad)
+When working on schematics or PCB layouts in `IFS09-TeleReceiver/`:
+* **EDA Version:** Standardized on **KiCad 8.x / 10.x**.
+* **Team Library Standards:** Use official symbols, footprints, and 3D models from [`IFS-KicadLib`](https://github.com/isc-fs/IFS-KicadLib) where applicable.
+* **DRC & ERC Verification:** Always run **Electrical Rules Check (ERC)** and **Design Rules Check (DRC)** before committing. Pull Requests with unapproved DRC violations will not be merged.
+* **RF & Ground Plane Integrity:** Keep the bottom ground plane unbroken directly under high-speed SPI and RF routing lines.
+* **Export Artifacts:**
+  * If the schematic changes, export an updated vector PDF (`Schematics-X.X.pdf`) to the repository root.
+  * If the PCB changes, update the 2D layout and 3D render images in `docs/images/`.
+  * Ensure temporary files (`*.lck`, `*-backups/`, `*.kicad_prl`) are ignored via `.gitignore`.
+
+### 8.3 Firmware Contribution Guidelines (`SW/`)
+When contributing to receiver firmware sketches:
+* **Pin Alignment:** Never hardcode arbitrary GPIOs. Ensure all pin defines match the definitive hardware mapping in `Schematics-2.0.pdf` (`CE=7`, `CSN=8`, `LED_COMM=2`, `LED_DETECTED=3`).
+* **LNA & Reception Bias:** Ensure `radio.setPALevel(RF24_PA_MAX, true)` remains configured to guarantee maximum LNA front-end sensitivity for trackside reception.
+* **Protocol Compatibility:** Maintain strict wire format compatibility with [`ISCmetrics`](https://github.com/MrAndy5/ISCmetrics) and the car's ECU (`telemetry_task.cpp`).
+* **Production Verbosity:** Always ensure `#define VERBOSE 0` is set for production builds to avoid injecting ASCII text into binary serial streams.
+
+### 8.4 Pull Request & Review Process
+1. Commit your changes with clear, semantic commit messages (e.g. `feat(hw): add decoupling cap`, `fix(fw): adjust spi clock timing`).
+2. Push your branch to GitHub:
+   ```bash
+   git push origin feat/your-feature-name
+   ```
+3. Open a **Pull Request (PR)** against `main`.
+4. In your PR description, outline:
+   * Summary of modifications (hardware, firmware, or documentation).
+   * Design rationale and engineering justification.
+   * Testing & validation evidence (ERC/DRC reports, serial terminal captures, or bench power logs).
+5. Request review from the Telemetry Subsystem Lead / Technical Director.
+
+---
+
+## 9. Author & Team Credits
 
 * **Subsystem:** Telemetry Subsystem (TE)
 * **Author & Technical Director:** Andrés Sánchez de Ágreda
