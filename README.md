@@ -255,7 +255,59 @@ flowchart LR
 
 ---
 
-## 8. Author & Team Credits
+## 8. How to Contribute
+
+We follow standard **ISC Formula Student** Git and hardware engineering contribution workflows. Both hardware designs and firmware undergo peer review before merging into `main`.
+
+### 8.1 Branching Strategy & Git Workflow
+Direct commits to `main` are restricted. All development happens on descriptive feature branches and merges via Pull Requests:
+
+```bash
+# 1. Ensure you have the latest main
+git checkout main
+git pull origin main
+
+# 2. Create a feature or fix branch with a descriptive slug
+git checkout -b feat/your-feature-name      # For new features / hardware additions
+# or: git checkout -b fix/bug-description  # For bug fixes / layout corrections
+# or: git checkout -b hw/layout-rev2       # For PCB / schematic revisions
+# or: git checkout -b docs/update-report   # For documentation & report updates
+```
+
+### 8.2 Hardware Contribution Guidelines (KiCad)
+When working on schematics or PCB layouts in `IFS09-TeleReceiver/`:
+* **EDA Version:** Standardized on **KiCad 8.x / 10.x**.
+* **Team Library Standards:** Use official symbols, footprints, and 3D models from [`IFS-KicadLib`](https://github.com/isc-fs/IFS-KicadLib) where applicable.
+* **DRC & ERC Verification:** Always run **Electrical Rules Check (ERC)** and **Design Rules Check (DRC)** before committing. Pull Requests with unapproved DRC violations will not be merged.
+* **RF & Ground Plane Integrity:** Keep the bottom ground plane unbroken directly under high-speed SPI and RF routing lines.
+* **Export Artifacts:**
+  * If the schematic changes, export an updated vector PDF (`Schematics-X.X.pdf`) to the repository root.
+  * If the PCB changes, update the 2D layout and 3D render images in `docs/images/`.
+  * Ensure temporary files (`*.lck`, `*-backups/`, `*.kicad_prl`) are ignored via `.gitignore`.
+
+### 8.3 Firmware Contribution Guidelines (`SW/`)
+When contributing to receiver firmware sketches:
+* **Pin Alignment:** Never hardcode arbitrary GPIOs. Ensure all pin defines match the definitive hardware mapping in `Schematics-2.0.pdf` (`CE=7`, `CSN=8`, `LED_COMM=2`, `LED_DETECTED=3`).
+* **LNA & Reception Bias:** Ensure `radio.setPALevel(RF24_PA_MAX, true)` remains configured to guarantee maximum LNA front-end sensitivity for trackside reception.
+* **Protocol Compatibility:** Maintain strict wire format compatibility with [`ISCmetrics`](https://github.com/MrAndy5/ISCmetrics) and the car's ECU (`telemetry_task.cpp`).
+* **Production Verbosity:** Always ensure `#define VERBOSE 0` is set for production builds to avoid injecting ASCII text into binary serial streams.
+
+### 8.4 Pull Request & Review Process
+1. Commit your changes with clear, semantic commit messages (e.g. `feat(hw): add decoupling cap`, `fix(fw): adjust spi clock timing`).
+2. Push your branch to GitHub:
+   ```bash
+   git push origin feat/your-feature-name
+   ```
+3. Open a **Pull Request (PR)** against `main`.
+4. In your PR description, outline:
+   * Summary of modifications (hardware, firmware, or documentation).
+   * Design rationale and engineering justification.
+   * Testing & validation evidence (ERC/DRC reports, serial terminal captures, or bench power logs).
+5. Request review from the Telemetry Subsystem Lead / Technical Director.
+
+---
+
+## 9. Author & Team Credits
 
 * **Subsystem:** Telemetry Subsystem (TE)
 * **Author & Technical Director:** Andrés Sánchez de Ágreda
