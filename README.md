@@ -1,4 +1,8 @@
-# IFS09 Telemetry Receiver (IFS09-TE-TeleReceiver)
+<img width="470.235" height="179.4" alt="isc-full-primary" src="https://github.com/user-attachments/assets/31365569-11bf-427e-ae3e-8d81ca87d765" />
+
+# IFS09-TE-TeleReceiver
+
+Hardware design, KiCad schematics, PCB layout, and embedded firmware for the **Telemetry Receiver Board** of the **IFS09**, developed for the **ISC Formula Student Racing Team** (Season 2026/2027).
 
 [![Formula Student](https://img.shields.io/badge/Formula%20Student-ISC-yellow.svg)](https://www.comillas.edu/)
 [![Season](https://img.shields.io/badge/Season-2026%2F2027-blue.svg)]()
@@ -10,7 +14,68 @@
 [![View Work Order](https://img.shields.io/badge/Work_Order-WO__TE--IFS09-blue?logo=adobeacrobatreader)](WO_TE-IFS09-TeleReceiver.pdf)
 [![View Schematics](https://img.shields.io/badge/Schematics_v2.0-PDF-red?logo=adobeacrobatreader)](Schematics-2.0.pdf)
 
-Official hardware design, schematic, PCB layout, and firmware repository for the **IFS09 Telemetry Receiver Board** of the **ISC Formula Student Racing Team** (Season 2026/2027).
+---
+
+## Getting started
+
+1. Create a GitHub account if you don't have one yet.
+2. Download and install [GitHub Desktop](https://desktop.github.com/) (beginner) or [Git CLI](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git) (advanced).
+   - If this is your first time using GitHub Desktop, make sure to read the [User Manual](https://help.github.com/desktop/guides/).
+   - If this is your first time using Git, start with a tutorial:
+     - [Git Tutorial](https://git-scm.com/docs/gittutorial)
+     - [Atlassian Git Tutorial](https://www.atlassian.com/git/tutorials/)
+   - Keep a copy of [GitHub's Git Cheat Sheet](https://services.github.com/kit/downloads/github-git-cheat-sheet.pdf) handy as a reference.
+
+3. Clone this repository to your machine:
+   - **SSH:** `git@github.com:isc-fs/IFS09-TE-TeleReceiver.git`
+   - **HTTPS:** `https://github.com/isc-fs/IFS09-TE-TeleReceiver.git`
+
+---
+
+## How we work with this repository
+
+### Main branches
+
+The repository follows standard ISC branching rules:
+
+* **`main`** is the production branch. It contains only validated hardware releases, schematics, and firmware ready for track operations. Never work directly on it.
+* **`dev`** (or active feature branches) is the development and integration point. Never commit directly to `main` — all changes arrive through a reviewed Pull Request.
+
+```
+main  ──────────────────●──────────────────────●──▶  (validated releases only)
+                        ↑                      ↑
+dev   ──────●───●───●───●───●───●───●───●───●──●──▶  (continuous integration)
+            ↑   ↑       ↑   ↑   ↑       ↑   ↑
+          feat/1 fix/1 feat/2 fix/2   feat/3 fix/3
+```
+
+### Feature branches
+
+All work — whether a new hardware revision, firmware update, or bug fix — is done on a **feature branch** created from `dev` (or `main`). When the work is ready, a Pull Request is opened, reviewed, merged, and the branch is deleted.
+
+```
+feat/<n>   →  new functionality / hardware addition (feat/1, feat/2, feat/3 ...)
+fix/<n>    →  bug fix / schematic correction       (fix/1,  fix/2,  fix/3  ...)
+```
+
+### Step-by-step workflow
+
+1. **Create the branch:**
+   ```bash
+   git checkout main
+   git pull origin main
+   git checkout -b feat/your-feature-name
+   ```
+2. **Work and commit:**
+   ```bash
+   git add .
+   git commit -m "feat(hw): add decoupling capacitors to 3.3V rail"
+   ```
+3. **Push and open Pull Request:**
+   ```bash
+   git push origin feat/your-feature-name
+   ```
+   Open a PR against `main` (or `dev`), verify 0 KiCad DRC/ERC errors, provide test evidence, and request review from the Telemetry Subsystem Technical Director.
 
 ---
 
@@ -43,11 +108,20 @@ The **IFS09 Telemetry Receiver** serves as the primary trackside ground-station 
 +-----------------------------------------------------------------------------------------+
 ```
 
+### Key Highlights
+* **Processing & USB Interface:** Arduino Nano 3.0 with native **USB-C** connector powered by the ATmega328P (16 MHz, 5V logic).
+* **RF Front-End:** 2.4 GHz **nRF24L01+ PA+LNA** transceiver module with integrated Power Amplifier (PA) and Low-Noise Amplifier (LNA) for long-range sensitivity (up to $-95\text{ dBm}$ @ $250\text{ kbps}$), resolving link range constraints from prior seasons (FSA & FSS 2026).
+* **Antenna Interface:** Edge/chassis-mountable **SMA Female (Jack)** connector ($50\,\Omega$) matched for external 2.4 GHz high-gain omnidirectional whip antennas (or IPEX interface).
+* **Dedicated 3.3V LDO Regulation:** On-board **LM1117MP-3.3** low-dropout regulator with coupling capacitors ($10\,\mu\text{F}$ input/output) providing clean, high-current 3.3 V to the transceiver independently of the Arduino Nano internal regulator.
+* **Status LED Indicators:** Dedicated software-controlled LEDs for radio link communication activity and transceiver hardware detection.
+* **Testability:** Dedicated test points including `TP1` (`nrf_power_tp`) and signal test pads.
+* **Mechanical Integration:** Four symmetric **M3 mounting holes** (3.2 mm drill diameter) for securing within a custom 3D-printed enclosure using M3 heat-set threaded inserts.
+
 ---
 
 ## 2. Hardware Architecture & Schematic Design
 
-The official schematic sheet (v2.0) is embedded below. Click on the image to open or download the vector PDF:
+The official schematic sheet (v2.0) is embedded below. Click on the preview image to open or download the vector PDF:
 
 <p align="center">
   <a href="Schematics-2.0.pdf">
@@ -100,7 +174,7 @@ The official schematic sheet (v2.0) is embedded below. Click on the image to ope
 
 ---
 
-## 4. Pinout & Firmware Configuration
+## 4. Pinout & Hardware Interfacing
 
 > [!IMPORTANT]
 > **Authoritative Pinout Notice:**  
@@ -133,6 +207,8 @@ The official schematic sheet (v2.0) is embedded below. Click on the image to ope
 | **Analog Reference Filter** | `AREF` | **Pin 18** (`AREF`) | **Capacitor `C3` ($100\,\text{nF}$) to GND** | High-frequency noise suppression for ADC/MCU core |
 | **Transceiver Interrupt** | `IRQ` | *NC on Arduino* | **nRF24L01+ (Pin 8 `IRQ` - NC)** | Not connected (Polled RX operation used in firmware) |
 | **USB-Serial Telemetry** | `TXD` / `RXD` | **Pins 1 & 2** (`D1`/`D0`) | **Integrated USB-C Bridge** | High-speed telemetry streaming to PC @ 115200 Baud |
+
+---
 
 ### 4.2 Production Receiver Firmware (`SW/RTT_nano_26/`)
 
@@ -255,61 +331,13 @@ flowchart LR
 
 ---
 
-## 8. How to Contribute
-
-We follow standard **ISC Formula Student** Git and hardware engineering contribution workflows. Both hardware designs and firmware undergo peer review before merging into `main`.
-
-### 8.1 Branching Strategy & Git Workflow
-Direct commits to `main` are restricted. All development happens on descriptive feature branches and merges via Pull Requests:
-
-```bash
-# 1. Ensure you have the latest main
-git checkout main
-git pull origin main
-
-# 2. Create a feature or fix branch with a descriptive slug
-git checkout -b feat/your-feature-name      # For new features / hardware additions
-# or: git checkout -b fix/bug-description  # For bug fixes / layout corrections
-# or: git checkout -b hw/layout-rev2       # For PCB / schematic revisions
-# or: git checkout -b docs/update-report   # For documentation & report updates
-```
-
-### 8.2 Hardware Contribution Guidelines (KiCad)
-When working on schematics or PCB layouts in `IFS09-TeleReceiver/`:
-* **EDA Version:** Standardized on **KiCad 8.x / 10.x**.
-* **Team Library Standards:** Use official symbols, footprints, and 3D models from [`IFS-KicadLib`](https://github.com/isc-fs/IFS-KicadLib) where applicable.
-* **DRC & ERC Verification:** Always run **Electrical Rules Check (ERC)** and **Design Rules Check (DRC)** before committing. Pull Requests with unapproved DRC violations will not be merged.
-* **RF & Ground Plane Integrity:** Keep the bottom ground plane unbroken directly under high-speed SPI and RF routing lines.
-* **Export Artifacts:**
-  * If the schematic changes, export an updated vector PDF (`Schematics-X.X.pdf`) to the repository root.
-  * If the PCB changes, update the 2D layout and 3D render images in `docs/images/`.
-  * Ensure temporary files (`*.lck`, `*-backups/`, `*.kicad_prl`) are ignored via `.gitignore`.
-
-### 8.3 Firmware Contribution Guidelines (`SW/`)
-When contributing to receiver firmware sketches:
-* **Pin Alignment:** Never hardcode arbitrary GPIOs. Ensure all pin defines match the definitive hardware mapping in `Schematics-2.0.pdf` (`CE=7`, `CSN=8`, `LED_COMM=2`, `LED_DETECTED=3`).
-* **LNA & Reception Bias:** Ensure `radio.setPALevel(RF24_PA_MAX, true)` remains configured to guarantee maximum LNA front-end sensitivity for trackside reception.
-* **Protocol Compatibility:** Maintain strict wire format compatibility with [`ISCmetrics`](https://github.com/MrAndy5/ISCmetrics) and the car's ECU (`telemetry_task.cpp`).
-* **Production Verbosity:** Always ensure `#define VERBOSE 0` is set for production builds to avoid injecting ASCII text into binary serial streams.
-
-### 8.4 Pull Request & Review Process
-1. Commit your changes with clear, semantic commit messages (e.g. `feat(hw): add decoupling cap`, `fix(fw): adjust spi clock timing`).
-2. Push your branch to GitHub:
-   ```bash
-   git push origin feat/your-feature-name
-   ```
-3. Open a **Pull Request (PR)** against `main`.
-4. In your PR description, outline:
-   * Summary of modifications (hardware, firmware, or documentation).
-   * Design rationale and engineering justification.
-   * Testing & validation evidence (ERC/DRC reports, serial terminal captures, or bench power logs).
-5. Request review from the Telemetry Subsystem Lead / Technical Director.
-
----
-
-## 9. Author & Team Credits
+## 8. Author & Team Credits
 
 * **Subsystem:** Telemetry Subsystem (TE)
 * **Author & Technical Director:** Andrés Sánchez de Ágreda
 * **Team:** [ISC Formula Student Racing Team](https://www.comillas.edu/) — Universidad Pontificia Comillas (ICAI)
 * **Season:** 2026 / 2027
+
+---
+
+*ISC Racing Team — IFS09 Telemetry Subsystem*
